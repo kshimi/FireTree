@@ -22,6 +22,16 @@ public sealed partial class MainWindow : Window
         await PickAndLoadFolderAsync();
     }
 
+    private async void OpenFolderButton_Click(object sender, RoutedEventArgs e)
+    {
+        await PickAndLoadFolderAsync();
+    }
+
+    private void ResetViewButton_Click(object sender, RoutedEventArgs e)
+    {
+        TreeCanvas.ResetView();
+    }
+
     private async Task PickAndLoadFolderAsync()
     {
         var picker = new FolderPicker();

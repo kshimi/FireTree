@@ -17,8 +17,13 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- ツールバー（ステップ2以降で実装） -->
-        <Border Grid.Row="0" Padding="8,4" />
+        <!-- ツールバー -->
+        <Border Grid.Row="0" Padding="8,4">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button x:Name="OpenFolderButton" Content="フォルダーを開く" Click="OpenFolderButton_Click" />
+                <Button x:Name="ResetViewButton" Content="ビューをリセット" Click="ResetViewButton_Click" />
+            </StackPanel>
+        </Border>
 
         <!-- ツリー描画 Canvas -->
         <controls:TreeCanvasControl Grid.Row="1" x:Name="TreeCanvas" />

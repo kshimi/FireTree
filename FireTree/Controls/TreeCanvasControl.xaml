@@ -4,5 +4,11 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:skia="using:SkiaSharp.Views.Windows">
 
-    <skia:SKXamlCanvas x:Name="SkiaCanvas" PaintSurface="SkiaCanvas_PaintSurface" />
+    <skia:SKXamlCanvas
+        x:Name="SkiaCanvas"
+        PaintSurface="SkiaCanvas_PaintSurface"
+        PointerPressed="SkiaCanvas_PointerPressed"
+        PointerMoved="SkiaCanvas_PointerMoved"
+        PointerReleased="SkiaCanvas_PointerReleased"
+        PointerWheelChanged="SkiaCanvas_PointerWheelChanged" />
 </UserControl>
