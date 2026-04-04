@@ -4,7 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:FireTree"
-    xmlns:skia="using:SkiaSharp.Views.Windows"
+    xmlns:controls="using:FireTree.Controls"
     Title="FireTree">
 
     <Window.SystemBackdrop>
@@ -20,10 +20,7 @@
         <!-- ツールバー（ステップ2以降で実装） -->
         <Border Grid.Row="0" Padding="8,4" />
 
-        <!-- SkiaSharp Canvas -->
-        <skia:SKXamlCanvas
-            Grid.Row="1"
-            x:Name="SkiaCanvas"
-            PaintSurface="SkiaCanvas_PaintSurface" />
+        <!-- ツリー描画 Canvas -->
+        <controls:TreeCanvasControl Grid.Row="1" x:Name="TreeCanvas" />
     </Grid>
 </Window>
