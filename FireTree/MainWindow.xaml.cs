@@ -54,9 +54,9 @@ public sealed partial class MainWindow : Window
         var folder = await tcs.Task;
         if (folder is null) return;
 
-        var scanner = new Services.FileSystemScanner();
-        var root = scanner.Scan(folder.Path, depth: 1);
+        PathLabel.Text = folder.Path;
+        Title = $"FireTree - {folder.Path}";
 
-        TreeCanvas.SetRoot(root);
+        await TreeCanvas.LoadRootAsync(folder.Path);
     }
 }

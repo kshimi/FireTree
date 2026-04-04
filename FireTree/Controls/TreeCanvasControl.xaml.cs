@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using FireTree.Models;
 using FireTree.Rendering;
 using FireTree.ViewModels;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using SkiaSharp;
@@ -26,16 +28,36 @@ public sealed partial class TreeCanvasControl : UserControl
     private SKPoint _pressedAt;
     private const float ClickThreshold = 5f;  // 論理px
 
+    // ホバー状態
+    private FileNode? _hoveredNode;
+
+    // スピナーアニメーション
+    private float _spinnerAngle;
+    private readonly DispatcherTimer _spinnerTimer = new()
+        { Interval = TimeSpan.FromMilliseconds(50) };
+
     public TreeCanvasControl()
     {
         InitializeComponent();
         _viewModel.TreeChanged += OnTreeChanged;
+
+        _spinnerTimer.Tick += (_, _) =>
+        {
+            if (_viewModel.LoadingNodePath is not null)
+            {
+                _spinnerAngle = (_spinnerAngle + 20f) % 360f;
+                SkiaCanvas.Invalidate();
+            }
+        };
+        _spinnerTimer.Start();
     }
 
-    /// <summary>ルートノードをセットして再描画する。</summary>
-    public void SetRoot(FileNode root)
+    /// <summary>ルートパスを非同期でスキャンして表示する。</summary>
+    public async Task LoadRootAsync(string rootPath)
     {
-        _viewModel.SetRoot(root);
+        _viewMatrix = SKMatrix.Identity;
+        _hoveredNode = null;
+        await _viewModel.SetRootAsync(rootPath);
     }
 
     /// <summary>ビューをリセットして初期状態に戻す。</summary>
@@ -59,8 +81,13 @@ public sealed partial class TreeCanvasControl : UserControl
 
         if (_viewModel.Root is null) return;
 
+        var canvasSize = new SKSize(e.Info.Width, e.Info.Height);
         _renderer.Draw(canvas, _viewModel.Root, _layoutCache, _viewModel.ExpandedPaths,
-            viewMatrix: _viewMatrix);
+            viewMatrix: _viewMatrix,
+            canvasSize: canvasSize,
+            hoveredNode: _hoveredNode,
+            loadingNodePath: _viewModel.LoadingNodePath,
+            spinnerAngle: _spinnerAngle);
     }
 
     private void SkiaCanvas_PointerPressed(object sender, PointerRoutedEventArgs e)
@@ -77,36 +104,54 @@ public sealed partial class TreeCanvasControl : UserControl
     private void SkiaCanvas_PointerMoved(object sender, PointerRoutedEventArgs e)
     {
         var point = e.GetCurrentPoint(SkiaCanvas);
-        if (!point.Properties.IsLeftButtonPressed) return;
-
         var current = ToLogical(point.Position);
 
-        float dist = SKPoint.Distance(current, _pressedAt);
-        if (!_isDragging && dist > ClickThreshold)
-            _isDragging = true;
-
-        if (_isDragging)
+        if (point.Properties.IsLeftButtonPressed)
         {
-            float dx = current.X - _dragStart.X;
-            float dy = current.Y - _dragStart.Y;
-            _viewMatrix = SKMatrix.CreateTranslation(dx, dy).PostConcat(_viewMatrix);
-            _dragStart = current;
+            float dist = SKPoint.Distance(current, _pressedAt);
+            if (!_isDragging && dist > ClickThreshold)
+            {
+                _isDragging = true;
+                // ドラッグ開始時にホバーをクリア
+                if (_hoveredNode is not null)
+                {
+                    _hoveredNode = null;
+                    SkiaCanvas.Invalidate();
+                }
+            }
+
+            if (_isDragging)
+            {
+                float dx = current.X - _dragStart.X;
+                float dy = current.Y - _dragStart.Y;
+                _viewMatrix = SKMatrix.CreateTranslation(dx, dy).PostConcat(_viewMatrix);
+                _dragStart = current;
+                SkiaCanvas.Invalidate();
+                return;
+            }
+        }
+
+        // ホバー更新（ドラッグ中でない場合）
+        var hit = _hitTester.HitTest(current, _viewMatrix, _layoutCache);
+        if (hit != _hoveredNode)
+        {
+            _hoveredNode = hit;
             SkiaCanvas.Invalidate();
         }
     }
 
-    private void SkiaCanvas_PointerReleased(object sender, PointerRoutedEventArgs e)
+    private async void SkiaCanvas_PointerReleased(object sender, PointerRoutedEventArgs e)
     {
         var point = e.GetCurrentPoint(SkiaCanvas);
         var released = ToLogical(point.Position);
 
         if (!_isDragging)
         {
-            // シングルクリック: ヒットテスト → ToggleNode
+            // シングルクリック: ヒットテスト → ToggleNodeAsync
             var hit = _hitTester.HitTest(released, _viewMatrix, _layoutCache);
             if (hit is not null)
             {
-                _viewModel.ToggleNode(hit);
+                await _viewModel.ToggleNodeAsync(hit);
             }
         }
 

@@ -22,6 +22,8 @@
             <StackPanel Orientation="Horizontal" Spacing="8">
                 <Button x:Name="OpenFolderButton" Content="フォルダーを開く" Click="OpenFolderButton_Click" />
                 <Button x:Name="ResetViewButton" Content="ビューをリセット" Click="ResetViewButton_Click" />
+                <TextBlock x:Name="PathLabel" VerticalAlignment="Center"
+                           Style="{StaticResource CaptionTextBlockStyle}" />
             </StackPanel>
         </Border>
 

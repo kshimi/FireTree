@@ -13,6 +13,7 @@ public sealed class TreeRenderer
     private static readonly SKColor ColorEdge        = new(0xFF888888);
     private static readonly SKColor ColorText        = new(0xFFE8E8E8);
     private static readonly SKColor ColorExpandIcon  = new(0xFFAAAAAA);
+    private static readonly SKColor ColorSpinner     = new(0xFF6AB4F5);
 
     private readonly SKPaint _edgePaint = new()
     {
@@ -44,7 +45,8 @@ public sealed class TreeRenderer
     };
 
     /// <summary>
-    /// ツリー全体を描画する。viewMatrix はズーム・パン変換（ステップ4で使用）。
+    /// ツリー全体を描画する。viewMatrix はズーム・パン変換。
+    /// canvasSize が指定された場合はビューポート外ノードをカリングする。
     /// </summary>
     public void Draw(
         SKCanvas canvas,
@@ -52,18 +54,38 @@ public sealed class TreeRenderer
         Dictionary<FileNode, SKPoint> layout,
         HashSet<string> expandedPaths,
         SKMatrix viewMatrix,
-        FileNode? hoveredNode = null)
+        SKSize canvasSize = default,
+        FileNode? hoveredNode = null,
+        string? loadingNodePath = null,
+        float spinnerAngle = 0f)
     {
+        // ビューポート矩形（スクリーン座標）を論理座標に逆変換してカリングに使う
+        SKRect viewportLogical = default;
+        if (!canvasSize.IsEmpty && viewMatrix.TryInvert(out var inv))
+        {
+            viewportLogical = inv.MapRect(
+                new SKRect(0, 0, canvasSize.Width, canvasSize.Height));
+        }
+
         canvas.Save();
         canvas.SetMatrix(viewMatrix);
 
         // エッジを先に描画（ノードの下に隠れる）
         DrawEdges(canvas, root, layout, expandedPaths);
 
-        // ノードを描画
+        // ノードを描画（カリング付き）
         foreach (var (node, pos) in layout)
         {
-            DrawNode(canvas, node, pos, hoveredNode == node, expandedPaths);
+            if (!viewportLogical.IsEmpty)
+            {
+                var nodeRect = new SKRect(pos.X, pos.Y,
+                    pos.X + TreeLayout.NodeWidth, pos.Y + TreeLayout.NodeHeight);
+                if (!viewportLogical.IntersectsWith(nodeRect))
+                    continue;
+            }
+
+            DrawNode(canvas, node, pos, hoveredNode == node, expandedPaths,
+                loadingNodePath, spinnerAngle);
         }
 
         canvas.Restore();
@@ -105,7 +127,9 @@ public sealed class TreeRenderer
         FileNode node,
         SKPoint pos,
         bool isHovered,
-        HashSet<string> expandedPaths)
+        HashSet<string> expandedPaths,
+        string? loadingNodePath,
+        float spinnerAngle)
     {
         var rect = new SKRect(pos.X, pos.Y,
             pos.X + TreeLayout.NodeWidth, pos.Y + TreeLayout.NodeHeight);
@@ -123,11 +147,38 @@ public sealed class TreeRenderer
         string displayName = TruncateName(node.Name, maxChars: 18);
         canvas.DrawText(displayName, pos.X + 30f, pos.Y + TreeLayout.NodeHeight - 10f, _textPaint);
 
-        // 展開矢印（ディレクトリかつ子がある場合）
-        if (node.IsDirectory && (node.Children.Count > 0 || node.HasUnloadedChildren))
+        // ローディングスピナー（読み込み中のノード）
+        if (node.FullPath == loadingNodePath)
         {
+            DrawLoadingSpinner(canvas, pos, spinnerAngle);
+        }
+        else if (node.IsDirectory && (node.Children.Count > 0 || node.HasUnloadedChildren))
+        {
+            // 展開矢印（ディレクトリかつ子がある場合）
             DrawExpandIcon(canvas, pos, expandedPaths.Contains(node.FullPath));
         }
+    }
+
+    private void DrawLoadingSpinner(SKCanvas canvas, SKPoint nodePos, float spinnerAngle)
+    {
+        float cx = nodePos.X + TreeLayout.NodeWidth - 14f;
+        float cy = nodePos.Y + TreeLayout.NodeHeight / 2f;
+        float radius = 6f;
+
+        using var paint = new SKPaint
+        {
+            Color = ColorSpinner,
+            StrokeWidth = 2f,
+            IsStroke = true,
+            IsAntialias = true,
+        };
+
+        canvas.DrawArc(
+            new SKRect(cx - radius, cy - radius, cx + radius, cy + radius),
+            startAngle: spinnerAngle,
+            sweepAngle: 270f,
+            useCenter: false,
+            paint);
     }
 
     private void DrawExpandIcon(SKCanvas canvas, SKPoint nodePos, bool isExpanded)

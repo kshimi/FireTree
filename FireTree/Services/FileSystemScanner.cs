@@ -2,12 +2,38 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using FireTree.Models;
 
 namespace FireTree.Services;
 
 public sealed class FileSystemScanner
 {
+    /// <summary>非同期でルートをスキャンする（UI スレッドをブロックしない）。</summary>
+    public Task<FileNode> ScanAsync(
+        string rootPath, int depth = 1,
+        CancellationToken ct = default)
+    {
+        return Task.Run(() =>
+        {
+            ct.ThrowIfCancellationRequested();
+            return Scan(rootPath, depth);
+        }, ct);
+    }
+
+    /// <summary>非同期で子ノードのみをスキャンする（遅延展開用）。</summary>
+    public Task<IReadOnlyList<FileNode>> ScanChildrenAsync(
+        string directoryPath,
+        CancellationToken ct = default)
+    {
+        return Task.Run(() =>
+        {
+            ct.ThrowIfCancellationRequested();
+            return ScanChildren(directoryPath);
+        }, ct);
+    }
+
     /// <summary>
     /// rootPath を起点として depth 階層分スキャンする。
     /// depth=1 でルート直下の子ノードのみ読み込む（デフォルト表示用）。
