@@ -81,7 +81,8 @@ public sealed partial class TreeCanvasControl : UserControl
 
         if (_viewModel.Root is null) return;
 
-        var canvasSize = new SKSize(e.Info.Width, e.Info.Height);
+        // DIP 単位のサイズを渡す（e.Info は物理ピクセルなので使わない）
+        var canvasSize = new SKSize((float)SkiaCanvas.ActualWidth, (float)SkiaCanvas.ActualHeight);
         _renderer.Draw(canvas, _viewModel.Root, _layoutCache, _viewModel.ExpandedPaths,
             viewMatrix: _viewMatrix,
             canvasSize: canvasSize,
