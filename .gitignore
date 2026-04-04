@@ -1,0 +1,25 @@
+# Visual Studio
+.vs/
+*.user
+*.suo
+
+# Build outputs
+bin/
+obj/
+out/
+
+# NuGet
+*.nupkg
+packages/
+
+# Publish profiles (optional — uncomment to ignore)
+# **/PublishProfiles/
+
+# Windows App Packaging
+AppPackages/
+BundleArtifacts/
+_pkginfo.txt
+*.appxsym
+
+# Rider / JetBrains
+.idea/

@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "FireTree (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "FireTree (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}
