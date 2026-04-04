@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Threading.Tasks;
 using Microsoft.UI.Xaml;
 using Windows.Foundation;
@@ -58,9 +57,6 @@ public sealed partial class MainWindow : Window
         var scanner = new Services.FileSystemScanner();
         var root = scanner.Scan(folder.Path, depth: 1);
 
-        // 起点から 1 階層を展開済み状態にする
-        var expandedPaths = new HashSet<string> { root.FullPath };
-
-        TreeCanvas.SetRoot(root, expandedPaths);
+        TreeCanvas.SetRoot(root);
     }
 }

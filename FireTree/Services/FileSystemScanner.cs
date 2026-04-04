@@ -52,6 +52,27 @@ public sealed class FileSystemScanner
             children: children);
     }
 
+    /// <summary>指定パスの直下1階層をスキャンして返す（遅延展開用）。</summary>
+    public IReadOnlyList<FileNode> ScanChildren(string directoryPath)
+    {
+        var dir = new DirectoryInfo(directoryPath);
+        var children = new List<FileNode>();
+
+        try
+        {
+            foreach (var child in dir.EnumerateFileSystemInfos()
+                                     .OrderBy(x => x is FileInfo)
+                                     .ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                children.Add(BuildNode(child, remainingDepth: 0));
+            }
+        }
+        catch (UnauthorizedAccessException) { }
+        catch (IOException) { }
+
+        return children;
+    }
+
     private static bool HasAnyChildren(DirectoryInfo dir)
     {
         try

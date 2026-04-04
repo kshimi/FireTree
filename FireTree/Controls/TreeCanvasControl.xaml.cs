@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using FireTree.Models;
 using FireTree.Rendering;
+using FireTree.ViewModels;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using SkiaSharp;
@@ -13,28 +14,28 @@ public sealed partial class TreeCanvasControl : UserControl
 {
     private readonly TreeRenderer _renderer = new();
     private readonly TreeLayout _layout = new();
+    private readonly HitTester _hitTester = new();
+    private readonly TreeViewModel _viewModel = new();
 
-    private FileNode? _root;
     private Dictionary<FileNode, SKPoint> _layoutCache = new();
-    private HashSet<string> _expandedPaths = new();
 
     // ズーム・パン状態
     private SKMatrix _viewMatrix = SKMatrix.Identity;
     private bool _isDragging;
     private SKPoint _dragStart;
+    private SKPoint _pressedAt;
+    private const float ClickThreshold = 5f;  // 論理px
 
     public TreeCanvasControl()
     {
         InitializeComponent();
+        _viewModel.TreeChanged += OnTreeChanged;
     }
 
     /// <summary>ルートノードをセットして再描画する。</summary>
-    public void SetRoot(FileNode root, HashSet<string> expandedPaths)
+    public void SetRoot(FileNode root)
     {
-        _root = root;
-        _expandedPaths = expandedPaths;
-        _layoutCache = _layout.Calculate(root, expandedPaths);
-        SkiaCanvas.Invalidate();
+        _viewModel.SetRoot(root);
     }
 
     /// <summary>ビューをリセットして初期状態に戻す。</summary>
@@ -44,14 +45,21 @@ public sealed partial class TreeCanvasControl : UserControl
         SkiaCanvas.Invalidate();
     }
 
+    private void OnTreeChanged()
+    {
+        if (_viewModel.Root is null) return;
+        _layoutCache = _layout.Calculate(_viewModel.Root, _viewModel.ExpandedPaths);
+        SkiaCanvas.Invalidate();
+    }
+
     private void SkiaCanvas_PaintSurface(object sender, SKPaintSurfaceEventArgs e)
     {
         var canvas = e.Surface.Canvas;
         canvas.Clear(SKColors.Transparent);
 
-        if (_root is null) return;
+        if (_viewModel.Root is null) return;
 
-        _renderer.Draw(canvas, _root, _layoutCache, _expandedPaths,
+        _renderer.Draw(canvas, _viewModel.Root, _layoutCache, _viewModel.ExpandedPaths,
             viewMatrix: _viewMatrix);
     }
 
@@ -60,29 +68,48 @@ public sealed partial class TreeCanvasControl : UserControl
         var point = e.GetCurrentPoint(SkiaCanvas);
         if (!point.Properties.IsLeftButtonPressed) return;
 
-        _isDragging = true;
-        _dragStart = ToLogical(point.Position);
+        _pressedAt = ToLogical(point.Position);
+        _isDragging = false;
+        _dragStart = _pressedAt;
         SkiaCanvas.CapturePointer(e.Pointer);
     }
 
     private void SkiaCanvas_PointerMoved(object sender, PointerRoutedEventArgs e)
     {
-        if (!_isDragging) return;
-
         var point = e.GetCurrentPoint(SkiaCanvas);
+        if (!point.Properties.IsLeftButtonPressed) return;
+
         var current = ToLogical(point.Position);
 
-        float dx = current.X - _dragStart.X;
-        float dy = current.Y - _dragStart.Y;
+        float dist = SKPoint.Distance(current, _pressedAt);
+        if (!_isDragging && dist > ClickThreshold)
+            _isDragging = true;
 
-        _viewMatrix = SKMatrix.CreateTranslation(dx, dy).PostConcat(_viewMatrix);
-        _dragStart = current;
-
-        SkiaCanvas.Invalidate();
+        if (_isDragging)
+        {
+            float dx = current.X - _dragStart.X;
+            float dy = current.Y - _dragStart.Y;
+            _viewMatrix = SKMatrix.CreateTranslation(dx, dy).PostConcat(_viewMatrix);
+            _dragStart = current;
+            SkiaCanvas.Invalidate();
+        }
     }
 
     private void SkiaCanvas_PointerReleased(object sender, PointerRoutedEventArgs e)
     {
+        var point = e.GetCurrentPoint(SkiaCanvas);
+        var released = ToLogical(point.Position);
+
+        if (!_isDragging)
+        {
+            // シングルクリック: ヒットテスト → ToggleNode
+            var hit = _hitTester.HitTest(released, _viewMatrix, _layoutCache);
+            if (hit is not null)
+            {
+                _viewModel.ToggleNode(hit);
+            }
+        }
+
         _isDragging = false;
         SkiaCanvas.ReleasePointerCapture(e.Pointer);
     }
