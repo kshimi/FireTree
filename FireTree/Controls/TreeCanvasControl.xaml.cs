@@ -81,8 +81,7 @@ public sealed partial class TreeCanvasControl : UserControl
 
         if (_viewModel.Root is null) return;
 
-        // DIP 単位のサイズを渡す（e.Info は物理ピクセルなので使わない）
-        var canvasSize = new SKSize((float)SkiaCanvas.ActualWidth, (float)SkiaCanvas.ActualHeight);
+        var canvasSize = new SKSize(e.Info.Width, e.Info.Height);
         _renderer.Draw(canvas, _viewModel.Root, _layoutCache, _viewModel.ExpandedPaths,
             viewMatrix: _viewMatrix,
             canvasSize: canvasSize,
@@ -96,7 +95,7 @@ public sealed partial class TreeCanvasControl : UserControl
         var point = e.GetCurrentPoint(SkiaCanvas);
         if (!point.Properties.IsLeftButtonPressed) return;
 
-        _pressedAt = ToLogical(point.Position);
+        _pressedAt = ToPhysical(point.Position);
         _isDragging = false;
         _dragStart = _pressedAt;
         SkiaCanvas.CapturePointer(e.Pointer);
@@ -105,7 +104,7 @@ public sealed partial class TreeCanvasControl : UserControl
     private void SkiaCanvas_PointerMoved(object sender, PointerRoutedEventArgs e)
     {
         var point = e.GetCurrentPoint(SkiaCanvas);
-        var current = ToLogical(point.Position);
+        var current = ToPhysical(point.Position);
 
         if (point.Properties.IsLeftButtonPressed)
         {
@@ -144,7 +143,7 @@ public sealed partial class TreeCanvasControl : UserControl
     private async void SkiaCanvas_PointerReleased(object sender, PointerRoutedEventArgs e)
     {
         var point = e.GetCurrentPoint(SkiaCanvas);
-        var released = ToLogical(point.Position);
+        var released = ToPhysical(point.Position);
 
         if (!_isDragging)
         {
@@ -163,7 +162,7 @@ public sealed partial class TreeCanvasControl : UserControl
     private void SkiaCanvas_PointerWheelChanged(object sender, PointerRoutedEventArgs e)
     {
         var point = e.GetCurrentPoint(SkiaCanvas);
-        var pivot = ToLogical(point.Position);
+        var pivot = ToPhysical(point.Position);
 
         float delta = point.Properties.MouseWheelDelta;
         float scaleFactor = delta > 0 ? 1.1f : 1f / 1.1f;
@@ -187,6 +186,14 @@ public sealed partial class TreeCanvasControl : UserControl
         SkiaCanvas.Invalidate();
     }
 
-    private static SKPoint ToLogical(Windows.Foundation.Point p)
-        => new((float)p.X, (float)p.Y);
+    /// <summary>
+    /// WinUI のポインター座標（DIP）を Skia の物理ピクセル座標に変換する。
+    /// SKXamlCanvas のキャンバスは物理ピクセル空間で動作するため、
+    /// XamlRoot.RasterizationScale でスケールする必要がある。
+    /// </summary>
+    private SKPoint ToPhysical(Windows.Foundation.Point p)
+    {
+        float scale = (float)(XamlRoot?.RasterizationScale ?? 1.0);
+        return new SKPoint((float)p.X * scale, (float)p.Y * scale);
+    }
 }

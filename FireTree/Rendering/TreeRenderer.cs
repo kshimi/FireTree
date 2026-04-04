@@ -68,7 +68,7 @@ public sealed class TreeRenderer
         }
 
         canvas.Save();
-        canvas.Concat(ref viewMatrix);
+        canvas.SetMatrix(viewMatrix);
 
         // エッジを先に描画（ノードの下に隠れる）
         DrawEdges(canvas, root, layout, expandedPaths);
