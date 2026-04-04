@@ -1,31 +1,33 @@
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
-using Microsoft.UI.Xaml.Data;
-using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Navigation;
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Runtime.InteropServices.WindowsRuntime;
-using Windows.Foundation;
-using Windows.Foundation.Collections;
+using SkiaSharp;
+using SkiaSharp.Views.Windows;
 
-// To learn more about WinUI, the WinUI project structure,
-// and more about our project templates, see: http://aka.ms/winui-project-info.
+namespace FireTree;
 
-namespace FireTree
+public sealed partial class MainWindow : Window
 {
-    /// <summary>
-    /// An empty window that can be used on its own or navigated to within a Frame.
-    /// </summary>
-    public sealed partial class MainWindow : Window
+    public MainWindow()
     {
-        public MainWindow()
+        InitializeComponent();
+    }
+
+    private void SkiaCanvas_PaintSurface(object sender, SKPaintSurfaceEventArgs e)
+    {
+        var canvas = e.Surface.Canvas;
+        canvas.Clear(SKColors.Transparent);
+
+        // 動作確認用: テキストを描画
+        using var typeface = SKTypeface.FromFamilyName("Yu Gothic UI",
+            SKFontStyleWeight.Normal, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright)
+            ?? SKTypeface.FromFamilyName("Meiryo")
+            ?? SKTypeface.Default;
+        using var paint = new SKPaint
         {
-            InitializeComponent();
-        }
+            Color = SKColors.Gray,
+            TextSize = 16,
+            IsAntialias = true,
+            Typeface = typeface,
+        };
+        canvas.DrawText("FireTree - SkiaSharp 動作確認", 20, 40, paint);
     }
 }
