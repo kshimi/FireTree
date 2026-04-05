@@ -1,5 +1,8 @@
+using System;
 using System.Threading.Tasks;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Input;
 using Windows.Foundation;
 using Windows.Storage;
 using Windows.Storage.Pickers;
@@ -12,7 +15,26 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+
+        // 初期ウィンドウサイズ
+        AppWindow.Resize(new Windows.Graphics.SizeInt32(1024, 768));
+
+        // 最小サイズの強制
+        AppWindow.Changed += AppWindow_Changed;
+
         TreeCanvas.Loaded += TreeCanvas_Loaded;
+    }
+
+    private void AppWindow_Changed(AppWindow sender, AppWindowChangedEventArgs args)
+    {
+        if (!args.DidSizeChange) return;
+        var size = sender.Size;
+        if (size.Width < 640 || size.Height < 480)
+        {
+            sender.Resize(new Windows.Graphics.SizeInt32(
+                Math.Max(size.Width, 640),
+                Math.Max(size.Height, 480)));
+        }
     }
 
     private async void TreeCanvas_Loaded(object sender, RoutedEventArgs e)
@@ -29,6 +51,24 @@ public sealed partial class MainWindow : Window
     private void ResetViewButton_Click(object sender, RoutedEventArgs e)
     {
         TreeCanvas.ResetView();
+    }
+
+    private void OpenFolder_Accelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        _ = PickAndLoadFolderAsync();
+    }
+
+    private void ResetView_Accelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        TreeCanvas.ResetView();
+    }
+
+    private void Cancel_Accelerator(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        TreeCanvas.CancelLoad();
     }
 
     private async Task PickAndLoadFolderAsync()

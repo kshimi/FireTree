@@ -27,6 +27,9 @@ public sealed class TreeViewModel
     /// <summary>ツリー状態が変化したときに発行される。再描画のトリガーに使う。</summary>
     public event Action? TreeChanged;
 
+    /// <summary>進行中の読み込みをキャンセルする。</summary>
+    public void CancelLoad() => _loadCts?.Cancel();
+
     /// <summary>ルートパスを非同期でスキャンしてセットする。</summary>
     public async Task SetRootAsync(string rootPath)
     {

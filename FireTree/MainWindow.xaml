@@ -12,6 +12,15 @@
     </Window.SystemBackdrop>
 
     <Grid>
+        <Grid.KeyboardAccelerators>
+            <KeyboardAccelerator Key="O" Modifiers="Control"
+                                 Invoked="OpenFolder_Accelerator" />
+            <KeyboardAccelerator Key="Number0" Modifiers="Control"
+                                 Invoked="ResetView_Accelerator" />
+            <KeyboardAccelerator Key="Escape"
+                                 Invoked="Cancel_Accelerator" />
+        </Grid.KeyboardAccelerators>
+
         <Grid.RowDefinitions>
             <RowDefinition Height="48" />
             <RowDefinition Height="*" />

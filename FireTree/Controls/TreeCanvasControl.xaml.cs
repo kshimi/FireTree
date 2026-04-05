@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using FireTree.Models;
 using FireTree.Rendering;
 using FireTree.ViewModels;
+using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -50,6 +51,8 @@ public sealed partial class TreeCanvasControl : UserControl
             }
         };
         _spinnerTimer.Start();
+
+        ActualThemeChanged += (_, _) => SkiaCanvas.Invalidate();
     }
 
     /// <summary>ルートパスを非同期でスキャンして表示する。</summary>
@@ -67,23 +70,32 @@ public sealed partial class TreeCanvasControl : UserControl
         SkiaCanvas.Invalidate();
     }
 
+    /// <summary>読み込みをキャンセルする。</summary>
+    public void CancelLoad()
+    {
+        _viewModel.CancelLoad();
+    }
+
     private void OnTreeChanged()
     {
-        if (_viewModel.Root is null) return;
-        _layoutCache = _layout.Calculate(_viewModel.Root, _viewModel.ExpandedPaths);
+        if (_viewModel.Root is not null)
+            _layoutCache = _layout.Calculate(_viewModel.Root, _viewModel.ExpandedPaths);
         SkiaCanvas.Invalidate();
     }
+
+    private bool IsDarkTheme() => ActualTheme == ElementTheme.Dark;
 
     private void SkiaCanvas_PaintSurface(object sender, SKPaintSurfaceEventArgs e)
     {
         var canvas = e.Surface.Canvas;
         canvas.Clear(SKColors.Transparent);
 
-        if (_viewModel.Root is null) return;
-
+        var colors = IsDarkTheme() ? ThemeColors.Dark : ThemeColors.Light;
         var canvasSize = new SKSize(e.Info.Width, e.Info.Height);
+
         _renderer.Draw(canvas, _viewModel.Root, _layoutCache, _viewModel.ExpandedPaths,
             viewMatrix: _viewMatrix,
+            colors: colors,
             canvasSize: canvasSize,
             hoveredNode: _hoveredNode,
             loadingNodePath: _viewModel.LoadingNodePath,
@@ -112,6 +124,7 @@ public sealed partial class TreeCanvasControl : UserControl
             if (!_isDragging && dist > ClickThreshold)
             {
                 _isDragging = true;
+                SetDraggingCursor(true);
                 // ドラッグ開始時にホバーをクリア
                 if (_hoveredNode is not null)
                 {
@@ -138,6 +151,7 @@ public sealed partial class TreeCanvasControl : UserControl
             _hoveredNode = hit;
             SkiaCanvas.Invalidate();
         }
+        UpdateCursor(hit);
     }
 
     private async void SkiaCanvas_PointerReleased(object sender, PointerRoutedEventArgs e)
@@ -156,6 +170,7 @@ public sealed partial class TreeCanvasControl : UserControl
         }
 
         _isDragging = false;
+        SetDraggingCursor(false);
         SkiaCanvas.ReleasePointerCapture(e.Pointer);
     }
 
@@ -184,6 +199,20 @@ public sealed partial class TreeCanvasControl : UserControl
         _viewMatrix = scaleAroundPivot.PostConcat(_viewMatrix);
 
         SkiaCanvas.Invalidate();
+    }
+
+    private void UpdateCursor(FileNode? hoveredNode)
+    {
+        ProtectedCursor = hoveredNode is { IsDirectory: true }
+            ? InputSystemCursor.Create(InputSystemCursorShape.Hand)
+            : InputSystemCursor.Create(InputSystemCursorShape.Arrow);
+    }
+
+    private void SetDraggingCursor(bool isDragging)
+    {
+        ProtectedCursor = isDragging
+            ? InputSystemCursor.Create(InputSystemCursorShape.SizeAll)
+            : InputSystemCursor.Create(InputSystemCursorShape.Arrow);
     }
 
     /// <summary>
