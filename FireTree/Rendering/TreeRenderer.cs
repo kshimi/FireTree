@@ -6,6 +6,19 @@ namespace FireTree.Rendering;
 
 public sealed class TreeRenderer
 {
+    // 日本語対応フォント（Yu Gothic UI → Meiryo → 既定の順でフォールバック）
+    private static readonly SKTypeface s_typeface = CreateTypeface();
+
+    private static SKTypeface CreateTypeface()
+    {
+        var mgr = SKFontManager.Default;
+        return mgr.MatchFamily("Yu Gothic UI")
+            ?? mgr.MatchFamily("Meiryo UI")
+            ?? mgr.MatchFamily("Meiryo")
+            ?? mgr.MatchFamily("MS Gothic")
+            ?? SKTypeface.Default;
+    }
+
     private readonly SKPaint _edgePaint = new()
     {
         StrokeWidth = 1.5f,
@@ -29,6 +42,7 @@ public sealed class TreeRenderer
     {
         TextSize = 13f,
         IsAntialias = true,
+        Typeface = s_typeface,
     };
 
     /// <summary>
@@ -53,9 +67,9 @@ public sealed class TreeRenderer
             return;
         }
 
-        _edgePaint.Color     = colors.Edge;
+        _edgePaint.Color      = colors.Edge;
         _nodeBorderPaint.Color = colors.NodeBorder;
-        _textPaint.Color     = colors.Text;
+        _textPaint.Color      = colors.Text;
 
         // ビューポート矩形（スクリーン座標）を論理座標に逆変換してカリングに使う
         SKRect viewportLogical = default;
@@ -89,7 +103,7 @@ public sealed class TreeRenderer
         canvas.Restore();
     }
 
-    private static void DrawEmptyState(SKCanvas canvas, SKSize canvasSize, ColorSet colors)
+    private void DrawEmptyState(SKCanvas canvas, SKSize canvasSize, ColorSet colors)
     {
         using var paint = new SKPaint
         {
@@ -97,6 +111,7 @@ public sealed class TreeRenderer
             TextSize = 14f,
             IsAntialias = true,
             TextAlign = SKTextAlign.Center,
+            Typeface = s_typeface,
         };
         canvas.DrawText(
             "フォルダーを開くには「フォルダーを開く」をクリックしてください",
@@ -154,13 +169,17 @@ public sealed class TreeRenderer
         canvas.DrawRoundRect(rect, 6f, 6f, _nodeBgPaint);
         canvas.DrawRoundRect(rect, 6f, 6f, _nodeBorderPaint);
 
-        // アイコン
-        string icon = node.IsDirectory ? "📁" : "📄";
-        canvas.DrawText(icon, pos.X + 8f, pos.Y + TreeLayout.NodeHeight - 10f, _textPaint);
+        // アイコン（フォント非依存の描画）
+        float iconCx = pos.X + 13f;
+        float iconCy = pos.Y + TreeLayout.NodeHeight / 2f;
+        if (node.IsDirectory)
+            DrawFolderIcon(canvas, iconCx, iconCy, colors.ExpandIcon);
+        else
+            DrawFileIcon(canvas, iconCx, iconCy, colors.TextSecondary);
 
         // ノード名（省略）
         string displayName = TruncateName(node.Name, maxChars: 18);
-        canvas.DrawText(displayName, pos.X + 30f, pos.Y + TreeLayout.NodeHeight - 10f, _textPaint);
+        canvas.DrawText(displayName, pos.X + 26f, pos.Y + TreeLayout.NodeHeight - 10f, _textPaint);
 
         // ローディングスピナー（読み込み中のノード）
         if (node.FullPath == loadingNodePath)
@@ -172,6 +191,63 @@ public sealed class TreeRenderer
             // 展開矢印（ディレクトリかつ子がある場合）
             DrawExpandIcon(canvas, pos, expandedPaths.Contains(node.FullPath), colors.ExpandIcon);
         }
+    }
+
+    /// <summary>フォルダーアイコンを描画する（フォント非依存）。</summary>
+    private static void DrawFolderIcon(SKCanvas canvas, float cx, float cy, SKColor color)
+    {
+        // タブ付きフォルダーを 2 つの角丸矩形で表現
+        using var paint = new SKPaint { Color = color, IsAntialias = true };
+
+        // ボディ (10 x 8)
+        float bx = cx - 5f;
+        float by = cy - 3f;
+        canvas.DrawRoundRect(new SKRect(bx, by, bx + 10f, by + 8f), 1.5f, 1.5f, paint);
+
+        // タブ (4 x 2.5)
+        canvas.DrawRoundRect(new SKRect(bx, by - 2.5f, bx + 5f, by + 0.5f), 1f, 1f, paint);
+    }
+
+    /// <summary>ファイルアイコンを描画する（フォント非依存）。</summary>
+    private static void DrawFileIcon(SKCanvas canvas, float cx, float cy, SKColor color)
+    {
+        using var borderPaint = new SKPaint
+        {
+            Color = color,
+            IsAntialias = true,
+            IsStroke = true,
+            StrokeWidth = 1.2f,
+        };
+        using var fillPaint = new SKPaint
+        {
+            Color = color.WithAlpha(40),
+            IsAntialias = true,
+        };
+
+        // ページ形状 (10 x 12) — 右上に折り返し
+        float bx = cx - 5f;
+        float by = cy - 6f;
+        float w = 10f;
+        float h = 12f;
+        float fold = 3f;
+
+        using var path = new SKPath();
+        path.MoveTo(bx, by);
+        path.LineTo(bx + w - fold, by);
+        path.LineTo(bx + w, by + fold);
+        path.LineTo(bx + w, by + h);
+        path.LineTo(bx, by + h);
+        path.Close();
+
+        canvas.DrawPath(path, fillPaint);
+        canvas.DrawPath(path, borderPaint);
+
+        // 折り返し線
+        using var foldPath = new SKPath();
+        foldPath.MoveTo(bx + w - fold, by);
+        foldPath.LineTo(bx + w - fold, by + fold);
+        foldPath.LineTo(bx + w, by + fold);
+        canvas.DrawPath(foldPath, borderPaint);
     }
 
     private static void DrawLoadingSpinner(SKCanvas canvas, SKPoint nodePos, float spinnerAngle, SKColor color)
